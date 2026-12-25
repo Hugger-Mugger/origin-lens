@@ -1,0 +1,10 @@
+worker-python/.venv/
+backend-go/out/
+*.db
+*.sqlite*
+__pycache__/
+*.py[cod]
+.DS_Store
+
+*.db-shm
+*.db-wal

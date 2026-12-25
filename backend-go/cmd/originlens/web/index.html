@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OriginLens — Video Provenance Verifier</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-elevated: #0b1220;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #7dd3fc;
+      --danger: #dc2626;
+      --danger-bg: rgba(220, 38, 38, 0.16);
+      --warn: #d97706;
+      --warn-bg: rgba(217, 119, 6, 0.16);
+      --ok: #16a34a;
+      --ok-bg: rgba(22, 163, 74, 0.16);
+      --radius: 12px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    header {
+      margin-bottom: 1.75rem;
+    }
+
+    header h1 {
+      margin: 0 0 0.35rem;
+      font-size: 1.85rem;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .field-row {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 720px) {
+      .field-row {
+        grid-template-columns: 1.3fr 1fr;
+        align-items: start;
+      }
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.35rem;
+    }
+
+    .hint {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+    }
+
+    input[type="url"],
+    input[type="text"],
+    textarea {
+      width: 100%;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.95rem;
+      padding: 0.65rem 0.8rem;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      background: var(--surface-elevated);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 0.55rem 0.65rem;
+    }
+
+    input:focus-visible,
+    textarea:focus-visible,
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0.68rem 1.25rem;
+      transition: background-color 140ms ease, opacity 140ms ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      button {
+        transition: none;
+      }
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #082f49;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.45rem 0.9rem;
+      font-size: 0.85rem;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status {
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .error-banner {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger);
+      color: #fecaca;
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.92rem;
+    }
+
+    .verdict-banner {
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      margin-bottom: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      border: 1px solid transparent;
+    }
+
+    .verdict-banner.HIGH_CONFIDENCE_MISMATCH {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+    }
+
+    .verdict-banner.INCONCLUSIVE_REVIEW_NEEDED {
+      background: var(--warn-bg);
+      border-color: var(--warn);
+    }
+
+    .verdict-banner.NO_MISMATCH_DETECTED {
+      background: var(--ok-bg);
+      border-color: var(--ok);
+    }
+
+    .verdict-label {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .pill {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .results-grid {
+      display: grid;
+      gap: 1.25rem;
+      grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 860px) {
+      .results-grid {
+        grid-template-columns: 1.25fr 0.75fr;
+        align-items: start;
+      }
+    }
+
+    .section-title {
+      margin: 0 0 0.75rem;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .meta-kv {
+      display: grid;
+      grid-template-columns: minmax(110px, auto) 1fr;
+      gap: 0.4rem 0.9rem;
+      font-size: 0.88rem;
+      margin: 0;
+    }
+
+    .meta-kv dt {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .meta-kv dd {
+      margin: 0;
+      word-break: break-word;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+    }
+
+    .signals-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .signal-item {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+    }
+
+    .signal-type {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #7dd3fc;
+      margin-bottom: 0.25rem;
+    }
+
+    .signal-detail {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .note-box {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem;
+      font-size: 0.93rem;
+      white-space: pre-wrap;
+      margin: 0 0 0.75rem;
+    }
+
+    .note-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .receipt-img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+    }
+
+    .receipt-link {
+      display: inline-block;
+      margin-top: 0.65rem;
+      color: var(--accent);
+      font-size: 0.88rem;
+      text-decoration: none;
+    }
+
+    .receipt-link:hover {
+      text-decoration: underline;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>OriginLens</h1>
+      <p>Verify video provenance using 2 independent corroborating signals, perceptual hashing, region-routed OCR, and source metadata.</p>
+    </header>
+
+    <section class="card" aria-label="Video analysis form">
+      <form id="analyze-form" class="form-grid" novalidate>
+        <div class="field-row">
+          <div>
+            <label for="source-url">Video URL</label>
+            <input id="source-url" name="source" type="url" placeholder="https://example.com/video-or-post" autocomplete="off">
+            <div class="hint">Paste a video URL supported by yt-dlp, or upload a local file on the right.</div>
+          </div>
+          <div>
+            <label for="video-file">Or upload local video (.mp4)</label>
+            <input id="video-file" name="file" type="file" accept="video/mp4,video/*">
+            <div class="hint">Saved to a temporary file and deleted after analysis.</div>
+          </div>
+        </div>
+
+        <div>
+          <label for="claim-text">Social media claim</label>
+          <textarea id="claim-text" name="claim" placeholder='e.g. "Breaking today: floods in Mumbai, India"'></textarea>
+        </div>
+
+        <div class="actions">
+          <button id="analyze-btn" type="submit" class="btn-primary">Analyze</button>
+          <span id="status-msg" class="status" role="status" aria-live="polite"></span>
+        </div>
+      </form>
+    </section>
+
+    <div id="error-box" class="error-banner" role="alert" hidden></div>
+
+    <section id="results" hidden aria-label="Verification results">
+      <div id="verdict-banner" class="verdict-banner">
+        <div>
+          <div class="section-title" style="margin-bottom:0.15rem;color:inherit;opacity:0.8;">Verdict</div>
+          <div id="verdict-text" class="verdict-label"></div>
+        </div>
+        <div id="cache-pill" class="pill" hidden></div>
+      </div>
+
+      <div class="results-grid">
+        <div>
+          <section class="card">
+            <h2 class="section-title">Community Note Draft</h2>
+            <p id="note-text" class="note-box"></p>
+            <div class="note-footer">
+              <span id="note-count" class="hint mono" style="margin:0;"></span>
+              <button id="copy-note-btn" type="button" class="btn-secondary">Copy Note</button>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 id="signals-heading" class="section-title">Detected Signals</h2>
+            <ul id="signals-list" class="signals-list"></ul>
+          </section>
+
+          <section id="metadata-card" class="card" hidden>
+            <h2 class="section-title">Source Metadata (yt-dlp info.json)</h2>
+            <dl id="metadata-dl" class="meta-kv"></dl>
+          </section>
+
+          <section class="card">
+            <h2 class="section-title">Fingerprint &amp; Cache</h2>
+            <dl id="hash-dl" class="meta-kv mono"></dl>
+          </section>
+        </div>
+
+        <aside id="receipt-card" class="card" hidden>
+          <h2 class="section-title">PNG Receipt Card</h2>
+          <img id="receipt-img" class="receipt-img" alt="OriginLens forensic receipt card">
+          <a id="receipt-link" class="receipt-link" target="_blank" rel="noopener noreferrer">Open full PNG receipt</a>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const form = document.getElementById("analyze-form");
+      const urlInput = document.getElementById("source-url");
+      const fileInput = document.getElementById("video-file");
+      const claimInput = document.getElementById("claim-text");
+      const analyzeBtn = document.getElementById("analyze-btn");
+      const statusMsg = document.getElementById("status-msg");
+      const errorBox = document.getElementById("error-box");
+      const resultsEl = document.getElementById("results");
+
+      const verdictBanner = document.getElementById("verdict-banner");
+      const verdictText = document.getElementById("verdict-text");
+      const cachePill = document.getElementById("cache-pill");
+      const noteText = document.getElementById("note-text");
+      const noteCount = document.getElementById("note-count");
+      const copyNoteBtn = document.getElementById("copy-note-btn");
+      const signalsHeading = document.getElementById("signals-heading");
+      const signalsList = document.getElementById("signals-list");
+      const metadataCard = document.getElementById("metadata-card");
+      const metadataDl = document.getElementById("metadata-dl");
+      const hashDl = document.getElementById("hash-dl");
+      const receiptCard = document.getElementById("receipt-card");
+      const receiptImg = document.getElementById("receipt-img");
+      const receiptLink = document.getElementById("receipt-link");
+
+      function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.hidden = false;
+      }
+
+      function clearError() {
+        errorBox.textContent = "";
+        errorBox.hidden = true;
+      }
+
+      function appendMetaRow(dl, label, value) {
+        if (value === undefined || value === null || value === "") return;
+        const dt = document.createElement("dt");
+        dt.textContent = label;
+        const dd = document.createElement("dd");
+        dd.textContent = String(value);
+        dl.appendChild(dt);
+        dl.appendChild(dd);
+      }
+
+      function renderResult(data) {
+        const verdict = data.verdict || "UNKNOWN";
+        verdictBanner.className = "verdict-banner " + verdict;
+        verdictText.textContent = verdict;
+
+        if (data.cache_hit) {
+          cachePill.textContent = "CACHE HIT: " + (data.cache_source || "sqlite");
+          cachePill.hidden = false;
+        } else {
+          cachePill.hidden = true;
+        }
+
+        const draft = data.community_note_draft || "";
+        noteText.textContent = draft;
+        const charLen = Array.from(draft).length;
+        noteCount.textContent = charLen + " / 280 chars";
+        copyNoteBtn.textContent = "Copy Note";
+
+        const signals = Array.isArray(data.signals) ? data.signals : [];
+        signalsHeading.textContent = "Detected Signals (" + signals.length + ")";
+        signalsList.replaceChildren();
+        if (signals.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "signal-item";
+          empty.textContent = "No mismatch signals detected.";
+          signalsList.appendChild(empty);
+        } else {
+          signals.forEach(function (sig) {
+            const li = document.createElement("li");
+            li.className = "signal-item";
+            const typeEl = document.createElement("div");
+            typeEl.className = "signal-type";
+            typeEl.textContent = "[" + (sig.type || "signal") + "]" + (sig.key ? " " + sig.key : "");
+            const detailEl = document.createElement("p");
+            detailEl.className = "signal-detail";
+            detailEl.textContent = sig.detail || "";
+            li.appendChild(typeEl);
+            li.appendChild(detailEl);
+            signalsList.appendChild(li);
+          });
+        }
+
+        metadataDl.replaceChildren();
+        const meta = data.source_metadata;
+        if (meta && (meta.title || meta.upload_date || meta.uploader || meta.location || (Array.isArray(meta.tags) && meta.tags.length > 0))) {
+          appendMetaRow(metadataDl, "Title", meta.title);
+          appendMetaRow(metadataDl, "Upload Date", meta.upload_date);
+          appendMetaRow(metadataDl, "Uploader", meta.uploader);
+          appendMetaRow(metadataDl, "Location", meta.location);
+          if (Array.isArray(meta.tags) && meta.tags.length > 0) {
+            appendMetaRow(metadataDl, "Tags", meta.tags.join(", "));
+          }
+          metadataCard.hidden = false;
+        } else {
+          metadataCard.hidden = true;
+        }
+
+        hashDl.replaceChildren();
+        appendMetaRow(hashDl, "SHA-256", data.sha256);
+        appendMetaRow(hashDl, "64-bit pHash", data.phash);
+        if (data.hamming_distance !== undefined && data.hamming_distance !== null) {
+          appendMetaRow(hashDl, "Hamming Dist", data.hamming_distance + " bits");
+        }
+        if (data.known_clip_match && data.known_clip_match.id) {
+          appendMetaRow(hashDl, "Archive Match", data.known_clip_match.id + " (" + data.known_clip_match.original_location + ", " + data.known_clip_match.original_date + ")");
+        }
+
+        if (data.receipt_url) {
+          const cacheBustUrl = data.receipt_url + "?t=" + Date.now();
+          receiptImg.src = cacheBustUrl;
+          receiptLink.href = data.receipt_url;
+          receiptCard.hidden = false;
+        } else {
+          receiptImg.removeAttribute("src");
+          receiptCard.hidden = true;
+        }
+
+        resultsEl.hidden = false;
+      }
+
+      copyNoteBtn.addEventListener("click", async function () {
+        const text = noteText.textContent || "";
+        if (!text) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          copyNoteBtn.textContent = "Copied";
+          window.setTimeout(function () {
+            copyNoteBtn.textContent = "Copy Note";
+          }, 1800);
+        } catch (err) {
+          showError("Could not copy note automatically: " + err.message);
+        }
+      });
+
+      form.addEventListener("submit", async function (evt) {
+        evt.preventDefault();
+        clearError();
+
+        const sourceUrl = urlInput.value.trim();
+        const file = fileInput.files && fileInput.files[0];
+        const claim = claimInput.value.trim();
+
+        if (!sourceUrl && !file) {
+          showError("Enter a video URL or select a local .mp4 file to analyze.");
+          return;
+        }
+
+        const fd = new FormData();
+        if (file) {
+          fd.append("file", file);
+        } else {
+          fd.append("source", sourceUrl);
+        }
+        fd.append("claim", claim);
+
+        analyzeBtn.disabled = true;
+        statusMsg.textContent = "Analyzing video… this may take a minute for OCR.";
+        try {
+          const resp = await fetch("/api/analyze", {
+            method: "POST",
+            body: fd
+          });
+          const payload = await resp.json().catch(function () {
+            return { error: "Unexpected non-JSON response (HTTP " + resp.status + ")" };
+          });
+          if (!resp.ok) {
+            showError(payload.error || ("Analysis failed (HTTP " + resp.status + ")"));
+            statusMsg.textContent = "";
+            return;
+          }
+          renderResult(payload);
+          statusMsg.textContent = "Analysis complete.";
+        } catch (err) {
+          showError("Request failed: " + err.message);
+          statusMsg.textContent = "";
+        } finally {
+          analyzeBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
